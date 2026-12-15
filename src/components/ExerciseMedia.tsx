@@ -1,9 +1,10 @@
 /** Exercise photos and animated demonstrations from the wger catalogue. */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 import type { Exercise, ExerciseMedia } from '../domain/types';
 import { useMediaQuery } from '../state/hooks';
+import { useFocusTrap, useModalEscape } from './modal';
 
 export function ExerciseMediaGallery({
   exercise,
@@ -14,21 +15,21 @@ export function ExerciseMediaGallery({
 }) {
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [zoomed, setZoomed] = useState<ExerciseMedia | null>(null);
+  const zoomRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const media = exercise.media ?? [];
 
   useEffect(() => {
     if (!zoomed) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setZoomed(null);
-    };
-    document.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKey);
     };
   }, [zoomed]);
+
+  useModalEscape(zoomed !== null, () => setZoomed(null));
+  useFocusTrap(zoomed !== null, zoomRef, closeRef);
 
   if (media.length === 0) return null;
 
@@ -73,17 +74,19 @@ export function ExerciseMediaGallery({
       </div>
       {zoomed ? (
         <div
+          ref={zoomRef}
           className="media-zoom"
           role="dialog"
           aria-modal="true"
           aria-label={`${exercise.name} enlarged image`}
+          tabIndex={-1}
           onClick={() => setZoomed(null)}
         >
           <button
+            ref={closeRef}
             type="button"
             className="icon-button media-zoom__close"
             aria-label="Close enlarged image"
-            autoFocus
             onClick={() => setZoomed(null)}
           >
             <FiX aria-hidden="true" />

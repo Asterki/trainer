@@ -21,7 +21,6 @@ import { BottomSheet } from '../components/BottomSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CustomExerciseForm } from '../components/CustomExerciseForm';
 import { SyncSettings } from '../components/SyncSettings';
-import { UserManual } from '../docs/UserManual';
 import {
   EQUIPMENT,
   MUSCLE_GROUPS,
@@ -110,7 +109,7 @@ function persistenceLabel(state: 'checking' | 'unsupported' | 'persistent' | 'be
   return 'Best effort — the browser may evict data';
 }
 
-export function SettingsView() {
+export function SettingsView({ onOpenManual }: { onOpenManual: () => void }) {
   const {
     routines,
     sessions,
@@ -134,7 +133,6 @@ export function SettingsView() {
   const [pendingDelete, setPendingDelete] = useState<Exercise | null>(null);
   const [pendingImport, setPendingImport] = useState<BackupFile | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [manualOpen, setManualOpen] = useState(false);
   const [heightDraft, setHeightDraft] = useState(
     settings.heightCm === null ? '' : String(settings.heightCm),
   );
@@ -234,11 +232,8 @@ export function SettingsView() {
     }
   }
 
-  async function handleExport() {
+  function handleExport() {
     try {
-      if (await getSyncInfo()) {
-        throw new Error('Disconnect sync before exporting a backup.');
-      }
       downloadBackup(buildBackup());
       setNotice({ kind: 'ok', text: 'Backup downloaded.' });
     } catch (error) {
@@ -641,7 +636,7 @@ export function SettingsView() {
         </dl>
 
         <div className="settings-actions">
-          <button type="button" className="button" onClick={() => void handleExport()}>
+          <button type="button" className="button" onClick={handleExport}>
             <FiDownload aria-hidden="true" /> Export backup
           </button>
           <button type="button" className="button" onClick={() => importRef.current?.click()}>
@@ -656,8 +651,9 @@ export function SettingsView() {
           />
         </div>
         <p className="settings-note">
-          Import is replace-only and blocked while sync is connected. Backup files contain routines,
-          sessions, custom exercises and settings — never the seeded catalogue.
+          Export is always available. Import is replace-only and blocked while sync is connected.
+          Backup files contain routines, sessions, custom exercises and settings — never the seeded
+          catalogue.
         </p>
 
         <div className="danger-zone">
@@ -699,14 +695,14 @@ export function SettingsView() {
           </span>
           <div>
             <h2 className="card__title" id="settings-manual">
-              Manual
+              User manual
             </h2>
             <p className="card__hint">Everything Trainer can do, in one place.</p>
           </div>
         </div>
 
         <div className="settings-actions">
-          <button type="button" className="button" onClick={() => setManualOpen(true)}>
+          <button type="button" className="button" onClick={onOpenManual}>
             <FiBookOpen aria-hidden="true" /> Open manual
           </button>
         </div>
@@ -728,6 +724,14 @@ export function SettingsView() {
           <div>
             <dt>Version</dt>
             <dd>{__APP_VERSION__}</dd>
+          </div>
+          <div>
+            <dt>Mode</dt>
+            <dd>{__APP_MODE__}</dd>
+          </div>
+          <div>
+            <dt>Build time</dt>
+            <dd>{new Date(__BUILD_TIME__).toLocaleString()}</dd>
           </div>
           <div>
             <dt>Storage</dt>
@@ -762,10 +766,6 @@ export function SettingsView() {
           </p>
         )}
       </section>
-
-      <BottomSheet open={manualOpen} title="User manual" onClose={() => setManualOpen(false)}>
-        <UserManual />
-      </BottomSheet>
 
       <BottomSheet
         open={editorFor !== null}

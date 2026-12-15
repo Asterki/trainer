@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiCloud, FiCopy, FiLink, FiRefreshCw } from 'react-icons/fi';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
@@ -36,6 +36,7 @@ export function SyncSettings() {
   const [notice, setNotice] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const operationRef = useRef(false);
 
   const refreshInfo = useCallback(async () => {
     const next = await getSyncInfo();
@@ -53,6 +54,8 @@ export function SyncSettings() {
   }, [refreshInfo, status.configured, status.state]);
 
   const connect = async (allowCreate: boolean) => {
+    if (operationRef.current) return;
+    operationRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -67,17 +70,21 @@ export function SyncSettings() {
       );
       await refreshInfo();
     } catch (nextError) {
-      if (nextError instanceof NewSyncSpaceError) {
+      setError(syncError(nextError));
+      if (nextError instanceof NewSyncSpaceError && !allowCreate) {
         setCreateOpen(true);
       } else {
-        setError(syncError(nextError));
+        setCreateOpen(false);
       }
     } finally {
+      operationRef.current = false;
       setBusy(false);
     }
   };
 
   const disconnect = async () => {
+    if (operationRef.current) return;
+    operationRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -88,7 +95,9 @@ export function SyncSettings() {
       setDisconnectOpen(false);
     } catch (nextError) {
       setError(syncError(nextError));
+      setDisconnectOpen(false);
     } finally {
+      operationRef.current = false;
       setBusy(false);
     }
   };
@@ -256,7 +265,11 @@ export function SyncSettings() {
           </>
         )}
 
-        {error && <p className="notice notice--error">{error}</p>}
+        {error && (
+          <p className="notice notice--error" role="alert">
+            {error}
+          </p>
+        )}
         {notice && (
           <p className="notice notice--ok" role="status">
             {notice}
@@ -268,6 +281,8 @@ export function SyncSettings() {
         open={createOpen}
         title="Create a new sync space?"
         confirmLabel="Create space"
+        busyLabel="Creating space…"
+        busy={busy}
         onCancel={() => setCreateOpen(false)}
         onConfirm={() => void connect(true)}
       >
@@ -275,13 +290,20 @@ export function SyncSettings() {
           No existing data was found for this passphrase. Creating a new space uploads this
           device&apos;s current Trainer data under that passphrase.
         </p>
+        {error && (
+          <p className="notice notice--error" role="alert">
+            {error}
+          </p>
+        )}
       </ConfirmDialog>
 
       <ConfirmDialog
         open={disconnectOpen}
         title="Disconnect sync?"
         confirmLabel="Disconnect"
+        busyLabel="Disconnecting…"
         tone="danger"
+        busy={busy}
         onCancel={() => setDisconnectOpen(false)}
         onConfirm={() => void disconnect()}
       >

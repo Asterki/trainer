@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  FiBookOpen,
   FiClock,
   FiMoreHorizontal,
   FiRepeat,
@@ -18,6 +19,7 @@ import type { IconType } from 'react-icons';
 import { BottomSheet } from './components/BottomSheet';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { UserManual } from './docs/UserManual';
 import { millisecondsUntilMidnight, todayIso } from './domain/date';
 import { useActiveRoutine, useMediaQuery } from './state/hooks';
 import { INITIAL_NAV, type NavState, type ViewKey } from './state/navigation';
@@ -64,6 +66,7 @@ export function App() {
   const [today, setToday] = useState(todayIso);
   const [nav, setNav] = useState<NavState>(INITIAL_NAV);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [devPreview, setDevPreview] = useState(
     () => import.meta.env.DEV && new URLSearchParams(window.location.search).has('dev'),
   );
@@ -141,18 +144,26 @@ export function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        if (moreOpen) {
-          setMoreOpen(false);
-        } else {
-          setNav((current) => ({ ...current, date: null, sessionId: null, exerciseId: null }));
+        event.preventDefault();
+        setNav((current) => ({ ...current, date: null, sessionId: null, exerciseId: null }));
+        return;
+      }
+
+      if (isTyping(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.key === '?') {
+        event.preventDefault();
+        if (manualOpen) {
+          setManualOpen(false);
+          return;
         }
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        setManualOpen(true);
         return;
       }
 
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      if (isTyping(event.target)) return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-
       const index = Number(event.key) - 1;
       if (index >= 0 && index < VIEW_ORDER.length) {
         event.preventDefault();
@@ -162,7 +173,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [moreOpen, navigate]);
+  }, [manualOpen, navigate]);
 
   const leavePreview = useCallback(
     (view?: ViewKey) => {
@@ -196,7 +207,9 @@ export function App() {
       <TopBar />
 
       <div className="app__body">
-        {!isMobile && <Sidebar nav={nav} onNavigate={navigate} />}
+        {!isMobile && (
+          <Sidebar nav={nav} onNavigate={navigate} onOpenManual={() => setManualOpen(true)} />
+        )}
 
         <main className="workspace" id="main" tabIndex={-1}>
           {error && (
@@ -239,7 +252,7 @@ export function App() {
                   onOpenToday={() => navigate('today')}
                 />
               )}
-              {nav.view === 'settings' && <SettingsView />}
+              {nav.view === 'settings' && <SettingsView onOpenManual={() => setManualOpen(true)} />}
             </>
           )}
         </main>
@@ -295,9 +308,26 @@ export function App() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              className="sheet-menu__item"
+              onClick={() => {
+                setMoreOpen(false);
+                setManualOpen(true);
+              }}
+            >
+              <span className="sheet-menu__icon">
+                <FiBookOpen aria-hidden="true" />
+              </span>
+              <span>User manual</span>
+            </button>
           </nav>
         </BottomSheet>
       )}
+
+      <BottomSheet open={manualOpen} title="User manual" onClose={() => setManualOpen(false)}>
+        <UserManual />
+      </BottomSheet>
     </div>
   );
 }

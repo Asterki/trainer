@@ -1,6 +1,7 @@
 /** Desktop navigation rail. Collapses to icons below 1100px. */
 
 import {
+  FiBookOpen,
   FiClock,
   FiRepeat,
   FiSettings,
@@ -29,9 +30,10 @@ const NAV_ITEMS: NavItem[] = [
 interface SidebarProps {
   nav: NavState;
   onNavigate: (view: ViewKey) => void;
+  onOpenManual: () => void;
 }
 
-export function Sidebar({ nav, onNavigate }: SidebarProps) {
+export function Sidebar({ nav, onNavigate, onOpenManual }: SidebarProps) {
   return (
     <aside className="rail" aria-label="Primary navigation">
       <div className="rail__brand">
@@ -68,6 +70,18 @@ export function Sidebar({ nav, onNavigate }: SidebarProps) {
       </nav>
 
       <div className="rail__footer">
+        <button
+          type="button"
+          className="rail__item"
+          onClick={onOpenManual}
+          title="User manual"
+        >
+          <span className="rail__glyph">
+            <FiBookOpen aria-hidden="true" />
+          </span>
+          <span className="rail__label">User manual</span>
+          <kbd className="rail__shortcut">?</kbd>
+        </button>
         <span className="rail__build">v{__APP_VERSION__}</span>
       </div>
     </aside>

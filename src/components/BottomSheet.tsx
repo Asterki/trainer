@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FiX } from 'react-icons/fi';
+import { useFocusTrap, useModalEscape } from './modal';
 
 interface BottomSheetProps {
   open: boolean;
@@ -22,28 +23,17 @@ interface BottomSheetProps {
 
 export function BottomSheet({ open, title, onClose, children, footer, accent, className }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
   const [dragY, setDragY] = useState(0);
   const dragState = useRef({ active: false, startY: 0, startTime: 0, lastY: 0 });
 
   const reset = useCallback(() => setDragY(0), []);
 
   useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
     if (!open) reset();
   }, [open, reset]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  useModalEscape(open, onClose);
+  useFocusTrap(open, sheetRef);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     dragState.current = {
@@ -89,6 +79,7 @@ export function BottomSheet({ open, title, onClose, children, footer, accent, cl
           transition: dragState.current.active ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
         onClick={(event) => event.stopPropagation()}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}

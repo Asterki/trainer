@@ -229,6 +229,14 @@ export function UserManual() {
           you own backups, updates and access control.
         </p>
         <p>
+          Creating a new sync space and disconnecting each ask for confirmation. While a sync
+          operation is running, that dialog shows a working label, disables its buttons and ignores
+          Escape or backdrop clicks until it finishes. If connecting or disconnecting fails, the
+          error is shown in the Sync card; a failed create-space or disconnect confirmation closes
+          first, while a connect that finds no existing space opens the create-space confirmation
+          with the message shown inside it.
+        </p>
+        <p>
           Setup: <code>docs/ai/n8n-workflow.md</code>, the API contract in{' '}
           <code>docs/api/openapi.json</code>, and <strong>Copy API setup</strong> in the Sync card.
         </p>
@@ -239,7 +247,8 @@ export function UserManual() {
         <p>
           <strong>Settings → Data</strong> shows counts and storage status.{' '}
           <strong>Export backup</strong> downloads one JSON file with routines, sessions, custom
-          exercises and settings; the seeded catalogue is not included.{' '}
+          exercises and settings; the seeded catalogue is not included. Export is always available,
+          including while sync is connected.{' '}
           <strong>Import backup</strong> replaces everything in this browser and is blocked while
           sync is connected. <strong>Delete all Trainer data</strong> removes the local database after
           you type <code>DELETE</code> — export first, it cannot be undone.
@@ -250,10 +259,10 @@ export function UserManual() {
         <h3>Settings</h3>
         <ul>
           <li>
-            <strong>Appearance</strong> — theme (Nordic light/dark/system), sound, haptics.
+            <strong>Appearance</strong> — theme (Light/Dark).
           </li>
           <li>
-            <strong>Training</strong> — weight unit for display and input (kg/lb).
+            <strong>Training</strong> — weight unit for display and input (kg/lb), sound, haptics.
           </li>
           <li>
             <strong>Body</strong> — height in centimetres and body weight.
@@ -269,7 +278,7 @@ export function UserManual() {
             <strong>Data</strong> — counts, export, import, reset.
           </li>
           <li>
-            <strong>About</strong> — version, storage, catalogue and media credits.
+            <strong>About</strong> — version, mode, build time, storage, catalogue and media credits.
           </li>
         </ul>
       </section>
@@ -292,9 +301,15 @@ export function UserManual() {
             </tr>
             <tr>
               <td>
+                <kbd>?</kbd>
+              </td>
+              <td>Open or close the user manual</td>
+            </tr>
+            <tr>
+              <td>
                 <kbd>Esc</kbd>
               </td>
-              <td>Close a sheet, dialog or overlay</td>
+              <td>Close the top-most sheet, dialog or overlay, or clear the selected item</td>
             </tr>
             <tr>
               <td>
@@ -308,7 +323,12 @@ export function UserManual() {
             </tr>
           </tbody>
         </table>
-        <p>Shortcuts are ignored while you type in an input.</p>
+        <p>
+          Shortcuts are ignored while you type in an input or while a sheet or dialog is open.{' '}
+          <kbd>?</kbd> is the exception: it closes the user manual when open and is ignored while
+          another layer is open. Escape closes only the top-most layer, and a busy confirmation
+          dialog ignores it until the operation ends.
+        </p>
       </section>
 
       <section>

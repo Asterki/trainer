@@ -7,6 +7,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
+import { useFocusTrap, useModalEscape } from './modal';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -14,7 +15,9 @@ interface ConfirmDialogProps {
   children: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  busyLabel?: string;
   tone?: 'default' | 'danger';
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -25,45 +28,35 @@ export function ConfirmDialog({
   children,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
+  busyLabel = 'Working…',
   tone = 'default',
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const onConfirmRef = useRef(onConfirm);
+  const onCancelRef = useRef(onCancel);
+  const busyRef = useRef(busy);
+  onConfirmRef.current = onConfirm;
+  onCancelRef.current = onCancel;
+  busyRef.current = busy;
+
+  const dismiss = () => {
+    if (!busyRef.current) onCancelRef.current();
+  };
+  const confirm = () => {
+    if (!busyRef.current) onConfirmRef.current();
+  };
+
+  useModalEscape(open, dismiss);
+  useFocusTrap(open, panelRef, cancelRef);
 
   useEffect(() => {
-    if (!open) return;
-    cancelRef.current?.focus();
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        onCancel();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusable || focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onCancel, open]);
+    if (open && busy) panelRef.current?.focus();
+  }, [busy, open]);
 
   if (!open) return null;
 
@@ -72,7 +65,7 @@ export function ConfirmDialog({
       className="dialog-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onCancel();
+        if (event.target === event.currentTarget) dismiss();
       }}
     >
       <div
@@ -81,6 +74,8 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-busy={busy || undefined}
+        tabIndex={-1}
       >
         <span className="dialog__icon" aria-hidden="true">
           <FiAlertTriangle />
@@ -92,15 +87,16 @@ export function ConfirmDialog({
           <div className="dialog__body">{children}</div>
         </div>
         <div className="dialog__actions">
-          <button ref={cancelRef} type="button" className="button" onClick={onCancel}>
+          <button ref={cancelRef} type="button" className="button" onClick={dismiss} disabled={busy}>
             {cancelLabel}
           </button>
           <button
             type="button"
             className={`button${tone === 'danger' ? ' button--danger' : ' button--primary'}`}
-            onClick={onConfirm}
+            onClick={confirm}
+            disabled={busy}
           >
-            {confirmLabel}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

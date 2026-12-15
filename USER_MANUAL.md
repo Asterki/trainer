@@ -154,6 +154,12 @@ plan per date, from yesterday through 14 days ahead, so a workflow can plan up t
 advance. The plan appears as **Plan pending** until it has exercises, and you can always edit it on
 the day.
 
+Creating a new sync space and disconnecting each ask for confirmation. While a sync operation is
+running, that dialog shows a working label, disables its buttons and ignores Escape or backdrop
+clicks until it finishes. If connecting or disconnecting fails, the error is shown in the Sync
+card; a failed create-space or disconnect confirmation closes first, while a connect that finds no
+existing space opens the create-space confirmation with the message shown inside it.
+
 Setup details: [`docs/ai/n8n-workflow.md`](docs/ai/n8n-workflow.md), the API contract in
 [`docs/api/openapi.json`](docs/api/openapi.json), and **Copy API setup** in the Sync card.
 
@@ -168,7 +174,8 @@ Setup details: [`docs/ai/n8n-workflow.md`](docs/ai/n8n-workflow.md), the API con
 **Settings → Data** shows counts and storage status.
 
 - **Export backup** downloads one JSON file with routines, sessions, custom exercises and settings.
-  The seeded catalogue is not included.
+  The seeded catalogue is not included. Export is always available, including while sync is
+  connected.
 - **Import backup** replaces everything in this browser with the file's contents. It is blocked
   while sync is connected; disconnect first.
 - **Delete all Trainer data** removes the local `trainer` database after you type `DELETE`. Export
@@ -178,14 +185,14 @@ If sync is connected, backups are still the safest way to keep a copy outside th
 
 ## Settings
 
-- **Appearance** — theme (Nordic light/dark/system), interface sound, haptics.
-- **Training** — weight unit for display and input (kg/lb).
+- **Appearance** — theme (Light/Dark).
+- **Training** — weight unit for display and input (kg/lb), interface sound, haptics.
 - **Body** — height in centimetres and body weight.
 - **Exercises** — catalogue search and custom exercise management.
 - **Sync** — relay URL, passphrase, connect/disconnect, relay and device status, pending changes,
   last sync, space fingerprint, copy API setup.
 - **Data** — counts, export, import, reset.
-- **About** — version, storage, catalogue/licence credits and the wger link.
+- **About** — version, mode, build time, storage, catalogue/licence credits and the wger link.
 
 ## Keyboard shortcuts
 
@@ -196,11 +203,14 @@ If sync is connected, backups are still the safest way to keep a copy outside th
 | `3` | Progress |
 | `4` | History |
 | `5` | Settings |
-| `Esc` | Close a sheet, dialog or overlay |
+| `?` | Open or close the user manual |
+| `Esc` | Close the top-most sheet, dialog or overlay, or clear the selected item |
 | `Enter` | Commit the set you are editing |
 | Arrow keys | Move between routine slots |
 
-Shortcuts are ignored while you type in an input.
+Shortcuts are ignored while you type in an input or while a sheet or dialog is open. `?` is the
+exception: it closes the user manual when open and is ignored while another layer is open. Escape
+closes only the top-most layer, and a busy confirmation dialog ignores it until the operation ends.
 
 ## Troubleshooting
 

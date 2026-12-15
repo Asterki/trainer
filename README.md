@@ -27,9 +27,13 @@ deployed as static files, plus a self-hosted relay for encrypted sync and the AI
 pnpm install
 pnpm dev             # Vite dev server
 pnpm typecheck       # app + config type check
+pnpm smoke           # assertion smoke checks for pure domain logic
 pnpm build           # type check + production build
 pnpm preview         # preview the production build
 ```
+
+`scripts/smoke.ts` holds the smoke checks, and `.github/workflows/ci.yml` runs typecheck, smoke and
+build for the app plus install, typecheck, build and smoke for the server on GitHub Actions.
 
 ```bash
 cd server
@@ -66,8 +70,9 @@ Builds never fetch the network; the generated JSON and media are committed.
 6. **Missed days** — scheduled workout days from the last 13 days are backfilled as `skipped`;
    unfinished planned past sessions also become `skipped`.
 
-Sessions, custom exercises and settings export as a single JSON backup in Settings. Import is
-replace-only and blocked while sync is connected.
+Sessions, custom exercises and settings export as a single JSON backup in Settings. Export is
+always available, including while sync is connected. Import is replace-only and blocked while sync
+is connected.
 
 ## Sync and relay
 
@@ -140,13 +145,14 @@ docker run -d --name trainer-relay -p 8787:8787 \
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `8787` | HTTP port |
-| `DB_PATH` | `/data/trainer.db` in Docker, `data/tasker.db` locally | SQLite file |
+| `DB_PATH` | `/data/trainer.db` in Docker, `data/trainer.db` locally | SQLite file; a legacy `data/tasker.db` is migrated once when the default path is used and `trainer.db` does not exist yet |
+| `LEGACY_DB_APP_ID` | empty | Set to `trainer` to claim a legacy database whose entity types do not identify it |
 | `TRAINER_TIMEZONE` | `UTC` | Relay timezone for "today" in the API |
 | `CORS_ORIGINS` | empty | Browser origins allowed to call sync |
 | `API_CORS_ORIGINS` | empty | Browser origins allowed to call `/api/v1`; n8n is server-to-server |
-| `MCP_ENABLED` | `true` | Exposes `POST /mcp` when not `false` |
+| `MCP_ENABLED` | `true` in code; `false` in the Docker image | Exposes `POST /mcp` when not `false` |
 | `MCP_ORIGINS` | empty | Browser origins allowed to call `/mcp` |
-| `SYNC_RETENTION_DAYS` | `365` | Change-log retention |
+| `SYNC_RETENTION_DAYS` | `90` in code; `365` in the Docker image | Change-log retention |
 
 TLS is mandatory. Terminate HTTPS in front of the relay (Caddy, nginx, Traefik, a platform proxy)
 and never expose it over plain HTTP.
