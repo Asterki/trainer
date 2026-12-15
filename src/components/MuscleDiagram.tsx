@@ -1,5 +1,6 @@
 /** Front and back male body diagram, using the MIT body-highlighter package directly. */
 
+import { memo } from 'react';
 import Body, { type BodyProps, type Slug } from '@mjcdev/react-body-highlighter';
 import { MUSCLE_GROUP_LABELS } from '../domain/catalogue/groups';
 import type { MuscleGroupId } from '../domain/types';
@@ -57,7 +58,7 @@ function bodyData(
   ];
 }
 
-export function MuscleDiagram({
+export const MuscleDiagram = memo(function MuscleDiagram({
   primary,
   secondary,
   compact = false,
@@ -127,4 +128,4 @@ export function MuscleDiagram({
       )}
     </figure>
   );
-}
+});

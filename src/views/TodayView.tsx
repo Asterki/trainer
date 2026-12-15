@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiZap } from 'react-icons/fi';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ExerciseInfoSheet } from '../components/ExerciseInfoSheet';
@@ -34,6 +34,64 @@ interface TodayViewProps {
   onViewHistory: () => void;
 }
 
+const todayDateFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+function SessionNotesEditor({
+  sessionId,
+  savedNotes,
+  onSave,
+}: {
+  sessionId: string;
+  savedNotes: string;
+  onSave: (sessionId: string, notes: string) => Promise<void>;
+}) {
+  const [notes, setNotes] = useState(savedNotes);
+
+  useEffect(() => {
+    setNotes(savedNotes);
+    // Reset only when switching sessions, not on every debounced save echo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (notes === savedNotes) return;
+    const timer = window.setTimeout(() => {
+      void onSave(sessionId, notes).catch(() => undefined);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [notes, savedNotes, onSave, sessionId]);
+
+  return (
+    <section className="session-notes card" aria-labelledby="session-notes-title">
+      <div className="session-notes__head">
+        <h2 className="card__title" id="session-notes-title">
+          Session notes
+        </h2>
+      </div>
+      <label className="field">
+        <span className="visually-hidden">Session notes</span>
+        <textarea
+          className="input input--textarea"
+          value={notes}
+          maxLength={2000}
+          rows={3}
+          placeholder="Sleep, energy, aches, cues…"
+          onChange={(event) => setNotes(event.target.value)}
+          onBlur={() => {
+            if (notes !== savedNotes) {
+              void onSave(sessionId, notes).catch(() => undefined);
+            }
+          }}
+        />
+      </label>
+    </section>
+  );
+}
+
 export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewProps) {
   const {
     sessions,
@@ -67,7 +125,6 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
   const planSession = useSessionByDate(planDate);
   const [pending, setPending] = useState<PendingConfirm>(null);
   const [saving, setSaving] = useState(0);
-  const [notes, setNotes] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -85,17 +142,8 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
   }, [customExercises]);
 
   useEffect(() => {
-    setNotes(session?.notes ?? '');
     setEditMode(false);
   }, [session?.id]);
-
-  useEffect(() => {
-    if (!session || !editable || notes === session.notes) return;
-    const timer = window.setTimeout(() => {
-      void updateSessionNotes(session.id, notes).catch(() => undefined);
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [editable, notes, session, updateSessionNotes]);
 
   useEffect(() => {
     if (!toast) return;
@@ -104,19 +152,11 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
   }, [toast]);
 
   const byId = useMemo(() => new Map(catalogue.map((exercise) => [exercise.id, exercise])), [catalogue]);
-  const dateLabel = useMemo(
-    () =>
-      new Intl.DateTimeFormat(undefined, {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      }).format(fromIsoDate(today)),
-    [today],
-  );
+  const dateLabel = useMemo(() => todayDateFormat.format(fromIsoDate(today)), [today]);
 
   const sets = session ? sessionSetCount(session) : 0;
   const derived = session ? deriveSessionStatus(session) : null;
-  const streak = trainingStreak(sessions, today).current;
+  const streak = useMemo(() => trainingStreak(sessions, today).current, [sessions, today]);
   const readOnly = session ? !editable : false;
   const showFinish =
     Boolean(session) &&
@@ -138,15 +178,25 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
     }
   }
 
-  async function openDay(date: IsoDate) {
-    if (date < today) {
-      setDetailDate(date);
-      return;
-    }
-    if (date === today) return;
-    const target = await ensureSessionForDate(date);
-    if (target) setPlanDate(date);
-  }
+  const openDay = useCallback(
+    async (date: IsoDate) => {
+      if (date < today) {
+        setDetailDate(date);
+        return;
+      }
+      if (date === today) return;
+      const target = await ensureSessionForDate(date);
+      if (target) setPlanDate(date);
+    },
+    [today, ensureSessionForDate],
+  );
+
+  const handleSelectDate = useCallback(
+    (date: IsoDate) => {
+      void openDay(date);
+    },
+    [openDay],
+  );
 
   async function confirmPending() {
     if (!pending || !session) {
@@ -187,7 +237,6 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
     <div className={`view today${showFinish ? ' today--has-finish' : ''}`}>
       <header className="view__header today__header">
         <div>
-          <p className="view__eyebrow">Today</p>
           <h1 className="view__title">{dateLabel}</h1>
           <p className="view__subtitle">
             {routine
@@ -206,7 +255,7 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
         today={today}
         routine={routine}
         sessions={sessions}
-        onSelectDate={(date) => void openDay(date)}
+        onSelectDate={handleSelectDate}
       />
 
       {toast ? (
@@ -284,29 +333,11 @@ export function TodayView({ today, onBuildRoutine, onViewHistory }: TodayViewPro
           ) : null}
 
           {session && !readOnly ? (
-            <section className="session-notes card" aria-labelledby="session-notes-title">
-              <div className="session-notes__head">
-                <h2 className="card__title" id="session-notes-title">
-                  Session notes
-                </h2>
-              </div>
-              <label className="field">
-                <span className="visually-hidden">Session notes</span>
-                <textarea
-                  className="input input--textarea"
-                  value={notes}
-                  maxLength={2000}
-                  rows={3}
-                  placeholder="Sleep, energy, aches, cues…"
-                  onChange={(event) => setNotes(event.target.value)}
-                  onBlur={() => {
-                    if (notes !== session.notes) {
-                      void updateSessionNotes(session.id, notes).catch(() => undefined);
-                    }
-                  }}
-                />
-              </label>
-            </section>
+            <SessionNotesEditor
+              sessionId={session.id}
+              savedNotes={session.notes}
+              onSave={updateSessionNotes}
+            />
           ) : null}
 
           {session?.notes && readOnly ? (

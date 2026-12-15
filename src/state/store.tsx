@@ -341,7 +341,14 @@ export function TrainerProvider({ children }: { children: ReactNode }) {
         // Always reread the sessions store: bootstrap doubles as the visibility
         // refresh, so another tab's writes cannot leave this screen stale.
         const sessions = await applySessionBootstrap(plan.creates, plan.updates);
-        commitSessions(sessions);
+        const current = sessionsRef.current;
+        const unchanged =
+          sessions === current ||
+          (sessions.length === current.length &&
+            sessions.every(
+              (session, index) => JSON.stringify(session) === JSON.stringify(current[index]),
+            ));
+        if (!unchanged) commitSessions(sessions);
       } catch (error) {
         fail(error);
       }

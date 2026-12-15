@@ -78,6 +78,16 @@ export function HistoryView({
     return [...names.values()].sort((a, b) => a.localeCompare(b));
   }, [sessions]);
   const summaries = useMemo(() => sessionSummaries(sessions), [sessions]);
+  const exerciseSearchIndex = useMemo(
+    () =>
+      new Map(
+        sessions.map((session) => [
+          session.id,
+          session.exercises.map((row) => normalizeExerciseText(row.name)).join('\n'),
+        ]),
+      ),
+    [sessions],
+  );
 
   const filtered = useMemo(() => {
     const normalizedExercise = normalizeExerciseText(debouncedExercise);
@@ -91,22 +101,20 @@ export function HistoryView({
         if (firstDate && session.date < firstDate) return false;
         if (
           normalizedExercise &&
-          !session.exercises.some((row) =>
-            normalizeExerciseText(row.name).includes(normalizedExercise),
-          )
+          !(exerciseSearchIndex.get(session.id) ?? '').includes(normalizedExercise)
         ) {
           return false;
         }
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
-  }, [datePreset, debouncedExercise, focus, sessions, status, today]);
+  }, [datePreset, debouncedExercise, exerciseSearchIndex, focus, sessions, status, today]);
 
   useEffect(() => {
     setVisible(50);
   }, [datePreset, debouncedExercise, focus, status]);
 
-  const groups = groupByMonth(filtered.slice(0, visible));
+  const groups = useMemo(() => groupByMonth(filtered.slice(0, visible)), [filtered, visible]);
   const selectedSession = selectedSessionId
     ? sessions.find((session) => session.id === selectedSessionId) ?? null
     : null;
@@ -128,9 +136,8 @@ export function HistoryView({
 
   return (
     <div className="view history-view">
-      <header className="view__header view__header--hero">
+      <header className="view__header">
         <div>
-          <p className="view__eyebrow">History</p>
           <h1 className="view__title">History</h1>
           <p className="view__subtitle">
             Every logged session, newest first. History is read-only.

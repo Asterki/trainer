@@ -14,6 +14,11 @@ import { useTrainer } from '../state/store';
 import { ExerciseThumb } from './ExerciseMedia';
 import { SetLogger } from './SetLogger';
 
+const performanceDateFormat = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+});
+
 interface SessionExerciseCardProps {
   row: SessionExercise;
   index: number;
@@ -251,9 +256,7 @@ export function SessionExerciseCard({
             {performance ? (
               <span className="exercise-card__last-date">
                 {' '}
-                · {new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(
-                  fromIsoDate(performance.date),
-                )}
+                · {performanceDateFormat.format(fromIsoDate(performance.date))}
               </span>
             ) : null}
           </p>

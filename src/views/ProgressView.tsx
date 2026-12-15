@@ -12,7 +12,6 @@ import {
   adherence,
   computePrs,
   muscleWeeks,
-  recentPrs,
   sessionSummaries,
   trainingStreak,
   weeksRangeStart,
@@ -40,24 +39,26 @@ interface ExerciseRow {
   primaryMuscles: MuscleGroupId[];
   secondaryMuscles: MuscleGroupId[];
   sessions: Set<string>;
+  searchText: string;
   latest: string;
   bestWeight: number;
   bestReps: number;
   totalVolume: number;
 }
 
+const fullDateFormat = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+const shortDateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+
 function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(fromIsoDate(value));
+  return fullDateFormat.format(fromIsoDate(value));
 }
 
 function shortDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(
-    fromIsoDate(value),
-  );
+  return shortDateFormat.format(fromIsoDate(value));
 }
 
 function percent(value: number): string {
@@ -91,7 +92,7 @@ export function ProgressView({
 }: ProgressViewProps) {
   const { sessions, customExercises, settings } = useTrainer();
   const unit = settings.weightUnit;
-  const streak = trainingStreak(sessions, today);
+  const streak = useMemo(() => trainingStreak(sessions, today), [sessions, today]);
   const [tab, setTab] = useState<ProgressTab>('overview');
   const [range, setRange] = useState(12);
   const [selectedExercise, setSelectedExercise] = useState<string | null>(null);
@@ -133,6 +134,8 @@ export function ProgressView({
       settings.heightCm && settings.bodyWeightKg
         ? settings.bodyWeightKg / (settings.heightCm / 100) ** 2
         : null;
+    const allPrs = computePrs(sessions);
+    const recentFirst = addDays(today, -29);
 
     return {
       completed,
@@ -142,9 +145,16 @@ export function ProgressView({
       weeks,
       allCompleted,
       allSets,
-      allPrs: computePrs(sessions),
+      allPrs,
       bmi,
-      prs: recentPrs(sessions, 30, today),
+      prs: allPrs
+        .filter((entry) => entry.date >= recentFirst && entry.date <= today)
+        .sort(
+          (a, b) =>
+            b.date.localeCompare(a.date) ||
+            a.name.localeCompare(b.name) ||
+            a.reps - b.reps,
+        ),
       recent: [...sessions]
         .filter((session) => session.status === 'completed' || session.status === 'skipped')
         .sort((a, b) => b.date.localeCompare(a.date))
@@ -153,7 +163,7 @@ export function ProgressView({
     };
   }, [range, sessions, settings.bodyWeightKg, settings.heightCm, today]);
 
-  const exerciseRows = useMemo(() => {
+  const aggregatedRows = useMemo(() => {
     const rows = new Map<string, ExerciseRow>();
     const completed = sessions
       .filter((session) => session.status === 'completed')
@@ -169,6 +179,7 @@ export function ProgressView({
             primaryMuscles: row.primaryMuscles,
             secondaryMuscles: row.secondaryMuscles,
             sessions: new Set<string>(),
+            searchText: normalizeExerciseText(row.name),
             latest: session.date,
             bestWeight: 0,
             bestReps: 0,
@@ -177,7 +188,10 @@ export function ProgressView({
           rows.set(row.exerciseId, entry);
         }
         entry.sessions.add(session.id);
-        entry.name = row.name;
+        if (entry.name !== row.name) {
+          entry.name = row.name;
+          entry.searchText = normalizeExerciseText(row.name);
+        }
         entry.primaryMuscles = row.primaryMuscles;
         entry.secondaryMuscles = row.secondaryMuscles;
         if (session.date > entry.latest) entry.latest = session.date;
@@ -194,15 +208,17 @@ export function ProgressView({
       }
     }
 
-    const normalizedQuery = normalizeExerciseText(debouncedQuery);
-    return [...rows.values()]
-      .filter((row) => {
-        if (
-          normalizedQuery &&
-          !normalizeExerciseText(row.name).includes(normalizedQuery)
-        ) {
-          return false;
-        }
+    return [...rows.values()].sort(
+      (a, b) => b.latest.localeCompare(a.latest) || a.name.localeCompare(b.name),
+    );
+  }, [sessions]);
+
+  const normalizedQuery = useMemo(() => normalizeExerciseText(debouncedQuery), [debouncedQuery]);
+
+  const exerciseRows = useMemo(
+    () =>
+      aggregatedRows.filter((row) => {
+        if (normalizedQuery && !row.searchText.includes(normalizedQuery)) return false;
         if (
           muscleFilter &&
           !row.primaryMuscles.includes(muscleFilter) &&
@@ -211,61 +227,78 @@ export function ProgressView({
           return false;
         }
         return true;
-      })
-      .sort((a, b) => b.latest.localeCompare(a.latest) || a.name.localeCompare(b.name));
-  }, [debouncedQuery, muscleFilter, sessions]);
+      }),
+    [aggregatedRows, muscleFilter, normalizedQuery],
+  );
 
   const hasCompleted = overview.completed.length > 0;
-  const rangeStart = weeksRangeStart(today, range);
-  const weekLabels = Array.from({ length: range }, (_, index) => shortDate(addDays(rangeStart, index * 7)));
-  const adherenceBars = overview.adherence.buckets
-    .map((bucket, index) => ({
-      label: weekLabels[index] ?? bucket.week,
-      completed: bucket.completed,
-      skipped: bucket.skipped,
-    }))
-    .slice(-Math.min(8, range));
-  const focusWeeks = overview.weeks.map((week, index) => ({
-    ...weekFocus(week),
-    week: week.week,
-    label: weekLabels[index] ?? week.week,
-  }));
-  const latestFocus =
-    [...focusWeeks].reverse().find((week) => week.totalSets > 0) ??
-    focusWeeks[focusWeeks.length - 1] ??
-    null;
-  const milestones = [
-    {
-      label: 'First workout',
-      hint: 'Complete one session',
-      unlocked: overview.allCompleted.length >= 1,
-    },
-    {
-      label: 'Five sessions',
-      hint: 'Complete 5 sessions',
-      unlocked: overview.allCompleted.length >= 5,
-    },
-    {
-      label: 'Twenty-five',
-      hint: 'Complete 25 sessions',
-      unlocked: overview.allCompleted.length >= 25,
-    },
-    {
-      label: 'Four in a row',
-      hint: 'Reach a 4-workout streak',
-      unlocked: streak.best >= 4,
-    },
-    {
-      label: 'Century',
-      hint: 'Log 100 sets',
-      unlocked: overview.allSets >= 100,
-    },
-    {
-      label: 'PR collector',
-      hint: 'Set 10 all-time PRs',
-      unlocked: overview.allPrs.length >= 10,
-    },
-  ];
+  const rangeStart = useMemo(() => weeksRangeStart(today, range), [today, range]);
+  const weekLabels = useMemo(
+    () => Array.from({ length: range }, (_, index) => shortDate(addDays(rangeStart, index * 7))),
+    [range, rangeStart],
+  );
+  const adherenceBars = useMemo(
+    () =>
+      overview.adherence.buckets
+        .map((bucket, index) => ({
+          label: weekLabels[index] ?? bucket.week,
+          completed: bucket.completed,
+          skipped: bucket.skipped,
+        }))
+        .slice(-Math.min(8, range)),
+    [overview.adherence.buckets, range, weekLabels],
+  );
+  const focusWeeks = useMemo(
+    () =>
+      overview.weeks.map((week, index) => ({
+        ...weekFocus(week),
+        week: week.week,
+        label: weekLabels[index] ?? week.week,
+      })),
+    [overview.weeks, weekLabels],
+  );
+  const latestFocus = useMemo(
+    () =>
+      [...focusWeeks].reverse().find((week) => week.totalSets > 0) ??
+      focusWeeks[focusWeeks.length - 1] ??
+      null,
+    [focusWeeks],
+  );
+  const milestones = useMemo(
+    () => [
+      {
+        label: 'First workout',
+        hint: 'Complete one session',
+        unlocked: overview.allCompleted.length >= 1,
+      },
+      {
+        label: 'Five sessions',
+        hint: 'Complete 5 sessions',
+        unlocked: overview.allCompleted.length >= 5,
+      },
+      {
+        label: 'Twenty-five',
+        hint: 'Complete 25 sessions',
+        unlocked: overview.allCompleted.length >= 25,
+      },
+      {
+        label: 'Four in a row',
+        hint: 'Reach a 4-workout streak',
+        unlocked: streak.best >= 4,
+      },
+      {
+        label: 'Century',
+        hint: 'Log 100 sets',
+        unlocked: overview.allSets >= 100,
+      },
+      {
+        label: 'PR collector',
+        hint: 'Set 10 all-time PRs',
+        unlocked: overview.allPrs.length >= 10,
+      },
+    ],
+    [overview.allCompleted.length, overview.allPrs.length, overview.allSets, streak.best],
+  );
 
   const openExercise = (exerciseId: string) => {
     setSelectedExercise(exerciseId);
@@ -283,9 +316,8 @@ export function ProgressView({
 
   return (
     <div className="view progress-view">
-      <header className="view__header view__header--hero">
+      <header className="view__header">
         <div>
-          <p className="view__eyebrow">Progress</p>
           <h1 className="view__title">Progress</h1>
           <p className="view__subtitle">
             Personal records, training volume and routine adherence, derived from your logs.

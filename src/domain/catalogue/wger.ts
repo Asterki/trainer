@@ -40,6 +40,7 @@ interface IndexedExercise {
 }
 
 const indexCache = new WeakMap<Exercise[], IndexedExercise[]>();
+const mergedCache = new WeakMap<Exercise[], Exercise[]>();
 let seededPromise: Promise<Exercise[]> | null = null;
 
 /** Lower-case, strip diacritics and punctuation, collapse whitespace. */
@@ -83,11 +84,15 @@ async function loadSeeded(): Promise<Exercise[]> {
 export async function loadCatalogue(customExercises: Exercise[] = []): Promise<Exercise[]> {
   const seeded = await loadSeeded();
   if (customExercises.length === 0) return seeded;
+  const cached = mergedCache.get(customExercises);
+  if (cached) return cached;
 
   const merged = new Map<string, Exercise>();
   for (const exercise of seeded) merged.set(exercise.id, exercise);
   for (const exercise of customExercises) merged.set(exercise.id, exercise);
-  return [...merged.values()];
+  const result = [...merged.values()];
+  mergedCache.set(customExercises, result);
+  return result;
 }
 
 function indexed(exercises: Exercise[]): IndexedExercise[] {

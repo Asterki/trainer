@@ -154,6 +154,11 @@ export function RoutineView() {
     [routines],
   );
 
+  const draftRoutine = useMemo(
+    () => (editor ? draftToRoutine(editor.draft) : null),
+    [editor?.draft],
+  );
+
   const openEditor = useCallback((routine: Routine) => {
     const draft = draftFromRoutine(routine);
     setEditor({ draft, baseline: draftFromRoutine(routine), isNew: false });
@@ -481,7 +486,7 @@ export function RoutineView() {
   }
 
   function editorContent() {
-    if (!editor) return null;
+    if (!editor || !draftRoutine) return null;
     const draft = editor.draft;
     return (
       <div className="routine-editor">
@@ -493,7 +498,6 @@ export function RoutineView() {
 
         <header className="routine-editor__head">
           <div className="routine-editor__title">
-            <span className="view__eyebrow">Routine</span>
             <h1 className="view__title">
               {draft.name.trim() || (editor.isNew ? 'New routine' : 'Untitled routine')}
             </h1>
@@ -605,14 +609,15 @@ export function RoutineView() {
             </div>
           </div>
           <RoutineGrid
-            routine={draftToRoutine(draft)}
+            routine={draftRoutine}
+            isMobile={isMobile}
             onEditSlot={openSlot}
             onCopyPreviousWeek={copyPreviousWeek}
             onClearWeek={requestClearWeek}
           />
         </section>
 
-        <RoutinePreview routine={draftToRoutine(draft)} />
+        <RoutinePreview routine={draftRoutine} />
 
         {!isMobile && editorFooter()}
       </div>
@@ -631,9 +636,8 @@ export function RoutineView() {
 
       {!editor && (
         <>
-          <header className="view__header view__header--hero">
+          <header className="view__header">
             <div>
-              <span className="view__eyebrow">Routine</span>
               <h1 className="view__title">Your training cycle</h1>
               <p className="view__subtitle">
                 Plan each workout, then log the sets as you train.

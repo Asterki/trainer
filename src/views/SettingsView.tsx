@@ -314,9 +314,8 @@ export function SettingsView({ onOpenManual }: { onOpenManual: () => void }) {
 
   return (
     <div className="view">
-      <header className="view__header view__header--hero">
+      <header className="view__header">
         <div>
-          <span className="view__eyebrow">Settings</span>
           <h1 className="view__title">Settings</h1>
         </div>
       </header>

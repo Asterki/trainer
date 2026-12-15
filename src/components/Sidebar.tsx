@@ -36,12 +36,6 @@ interface SidebarProps {
 export function Sidebar({ nav, onNavigate, onOpenManual }: SidebarProps) {
   return (
     <aside className="rail" aria-label="Primary navigation">
-      <div className="rail__brand">
-        <span className="rail__brand-text">
-          <span className="rail__brand-name">Trainer</span>
-        </span>
-      </div>
-
       <nav className="rail__nav" aria-label="Views">
         {NAV_ITEMS.map((item, index) => {
           const Icon = item.icon;
@@ -62,7 +56,6 @@ export function Sidebar({ nav, onNavigate, onOpenManual }: SidebarProps) {
                   <Icon aria-hidden="true" />
                 </span>
                 <span className="rail__label">{item.label}</span>
-                <kbd className="rail__shortcut">{item.shortcut}</kbd>
               </button>
             </div>
           );
@@ -80,7 +73,6 @@ export function Sidebar({ nav, onNavigate, onOpenManual }: SidebarProps) {
             <FiBookOpen aria-hidden="true" />
           </span>
           <span className="rail__label">User manual</span>
-          <kbd className="rail__shortcut">?</kbd>
         </button>
         <span className="rail__build">v{__APP_VERSION__}</span>
       </div>

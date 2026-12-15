@@ -178,7 +178,7 @@ export function SyncSettings() {
         ) : (
           <div className="sync-form">
             <label className="field">
-              <span>Relay URL</span>
+              <span className="field__label">Relay URL</span>
               <input
                 className="input"
                 type="url"
@@ -189,7 +189,7 @@ export function SyncSettings() {
               />
             </label>
             <label className="field">
-              <span>Sync passphrase</span>
+              <span className="field__label">Sync passphrase</span>
               <input
                 className="input"
                 type="password"
@@ -201,7 +201,7 @@ export function SyncSettings() {
               />
             </label>
             <label className="field">
-              <span>Device name</span>
+              <span className="field__label">Device name</span>
               <input
                 className="input"
                 value={deviceName}

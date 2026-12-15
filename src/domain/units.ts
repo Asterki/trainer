@@ -5,6 +5,20 @@ import type { WeightUnit } from './types';
 export const KG_PER_LB = 0.45359237;
 export const DISPLAY_MAX_KG = 1000;
 const displayFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const weightFormats = new Map<number, Intl.NumberFormat>();
+const volumeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+
+function weightFormat(digits: number): Intl.NumberFormat {
+  let format = weightFormats.get(digits);
+  if (!format) {
+    format = new Intl.NumberFormat(undefined, {
+      maximumFractionDigits: digits,
+      minimumFractionDigits: 0,
+    });
+    weightFormats.set(digits, format);
+  }
+  return format;
+}
 
 export function weightUnitLabel(unit: WeightUnit): string {
   return unit;
@@ -25,17 +39,11 @@ export function displayMaxWeight(unit: WeightUnit): number {
 }
 
 export function formatWeight(kg: number, unit: WeightUnit, digits = 1): string {
-  const value = weightForDisplay(kg, unit);
-  return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: digits,
-    minimumFractionDigits: 0,
-  }).format(value);
+  return weightFormat(digits).format(weightForDisplay(kg, unit));
 }
 
 export function formatVolume(kg: number, unit: WeightUnit): string {
-  return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 0,
-  }).format(weightForDisplay(kg, unit));
+  return volumeFormat.format(weightForDisplay(kg, unit));
 }
 
 export function formatWeightInput(kg: number, unit: WeightUnit): string {

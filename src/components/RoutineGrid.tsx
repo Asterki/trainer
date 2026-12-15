@@ -32,21 +32,10 @@ const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sho
 
 interface RoutineGridProps {
   routine: Routine;
+  isMobile: boolean;
   onEditSlot: (slot: RoutineSlot, trigger: HTMLButtonElement) => void;
   onCopyPreviousWeek: (weekIndex: number) => void;
   onClearWeek: (weekIndex: number) => void;
-}
-
-function slotAt(routine: Routine, weekIndex: number, weekday: Weekday): RoutineSlot {
-  return (
-    routine.slots.find((slot) => slot.weekIndex === weekIndex && slot.weekday === weekday) ?? {
-      weekIndex,
-      weekday,
-      kind: 'rest',
-      focus: '',
-      note: '',
-    }
-  );
 }
 
 function focusLabel(slot: RoutineSlot): string {
@@ -93,10 +82,22 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
 
 export function RoutineGrid({
   routine,
+  isMobile,
   onEditSlot,
   onCopyPreviousWeek,
   onClearWeek,
 }: RoutineGridProps) {
+  const slotMap = new Map(
+    routine.slots.map((slot) => [`${slot.weekIndex}:${slot.weekday}`, slot] as const),
+  );
+  const slotAt = (weekIndex: number, weekday: Weekday): RoutineSlot =>
+    slotMap.get(`${weekIndex}:${weekday}`) ?? {
+      weekIndex,
+      weekday,
+      kind: 'rest',
+      focus: '',
+      note: '',
+    };
   const validStart = isValidIsoDate(routine.startDate);
   const anchor = validStart ? mondayOf(routine.startDate) : '';
   const today = todayIso();
@@ -144,6 +145,7 @@ export function RoutineGrid({
       data-routine-grid
       data-last-week={routine.weekCount - 1}
     >
+      {!isMobile && (
       <div className="routine-grid__desktop">
         <table className="routine-table">
           <caption className="visually-hidden">
@@ -185,7 +187,7 @@ export function RoutineGrid({
                     {renderWeekTools(weekIndex)}
                   </th>
                   {WEEKDAYS.map((weekday) => {
-                    const slot = slotAt(routine, weekIndex, weekday.id);
+                    const slot = slotAt(weekIndex, weekday.id);
                     const isToday =
                       weekIndex === todayWeekIndex && weekday.id === todayWeekday;
                     return (
@@ -215,7 +217,9 @@ export function RoutineGrid({
           </tbody>
         </table>
       </div>
+      )}
 
+      {isMobile && (
       <div className="routine-grid__mobile">
         {Array.from({ length: routine.weekCount }, (_, weekIndex) => {
           const weekStart = addDays(anchor, weekIndex * 7);
@@ -235,7 +239,7 @@ export function RoutineGrid({
               </header>
               <div className="routine-week__days">
                 {WEEKDAYS.map((weekday) => {
-                  const slot = slotAt(routine, weekIndex, weekday.id);
+                  const slot = slotAt(weekIndex, weekday.id);
                   const isToday =
                     weekIndex === todayWeekIndex && weekday.id === todayWeekday;
                   return (
@@ -266,6 +270,7 @@ export function RoutineGrid({
           );
         })}
       </div>
+      )}
 
       <div className="routine-legend" aria-label="Legend">
         <span>

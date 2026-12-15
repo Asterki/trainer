@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { FiCheck, FiSlash } from 'react-icons/fi';
 import { addDays, fromIsoDate } from '../domain/date';
 import { mondayOf, resolveSlot } from '../domain/routine';
@@ -10,10 +11,21 @@ interface WeekStripProps {
   onSelectDate: (date: IsoDate) => void;
 }
 
-export function WeekStrip({ today, routine, sessions, onSelectDate }: WeekStripProps) {
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+export const WeekStrip = memo(function WeekStrip({
+  today,
+  routine,
+  sessions,
+  onSelectDate,
+}: WeekStripProps) {
   const monday = mondayOf(today);
   const byDate = new Map(sessions.map((session) => [session.date, session]));
-  const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
 
   return (
     <section className="week-strip card" aria-label="Next 14 days">
@@ -34,11 +46,7 @@ export function WeekStrip({ today, routine, sessions, onSelectDate }: WeekStripP
         else if (isRest) status = 'rest';
 
         const label = [
-          new Intl.DateTimeFormat(undefined, {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-          }).format(dateValue),
+          dayFormat.format(dateValue),
           isToday ? 'today' : '',
           session?.status ?? status,
         ]
@@ -74,4 +82,4 @@ export function WeekStrip({ today, routine, sessions, onSelectDate }: WeekStripP
       })}
     </section>
   );
-}
+});
