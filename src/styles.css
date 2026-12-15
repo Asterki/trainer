@@ -113,6 +113,8 @@
 
 /* ── Reset ───────────────────────────────────────────────────────────────── */
 
+
+
 *,
 *::before,
 *::after {
@@ -436,6 +438,7 @@ code {
 /* ── Workspace and view headers ──────────────────────────────────────────── */
 
 .workspace {
+  position: relative;
   flex: 1;
   min-width: 0;
   overflow-y: auto;
@@ -5595,11 +5598,4 @@ textarea.input {
 .manual a {
   color: var(--accent);
 }
-
-/* iOS Safari zooms the viewport when a focused field is under 16px. */
-@media (max-width: 860px), (pointer: coarse) {
-  .input,
-  .picker__filters .input {
-    font-size: 16px;
-  }
 }
